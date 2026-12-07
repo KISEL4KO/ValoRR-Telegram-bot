@@ -1,42 +1,77 @@
-[
-  {
-    "type": "basic",
-    "name": "trademark",
-    "description": "Достать ловушку. ОГОНЬ — разместить на поверхности. При обнаружении врага ведёт отсчёт и дестабилизирует область, создавая замедляющее поле.",
-    "keybind": "C",
-    "uses": 1,
-    "cost": 200,
-    "duration": 4.0,
-    "debuff": 4.0,
-    "demo": "path"
+{
+  "agent": "chamber",
+  "role": "Sentinel",
+  "release_patch": "3.10",
+  "full_buy_cost": 1000,
+  "ult_points": 8,
+  "radar": {
+    "mobility": 3,
+    "vision": 1,
+    "recon": 2,
+    "lockdown": 4,
+    "disrupt": 4
   },
-  {
-    "type": "basic",
-    "name": "headhunter",
-    "description": "Активировать, чтобы достать тяжёлый пистолет. АЛЬТ. ОГОНЬ — прицеливание через прицел.",
-    "keybind": "Q",
-    "uses": 8,
-    "cost": 100,
-    "demo": "path"
-  },
-  {
-    "type": "signature",
-    "name": "rendezvous",
-    "description": "Достать якорь телепорта. ОГОНЬ — разместить на земле. Находясь в радиусе действия, повторно активировать для мгновенной телепортации к якорю.",
-    "keybind": "E",
-    "uses": 1,
-    "cost": 0,
-    "cooldown": 30,
-    "demo": "path"
-  },
-  {
-    "type": "ultimate",
-    "name": "tour de force",
-    "description": "Активировать, чтобы призвать мощную снайперскую винтовку, убивающую при попадании в любую часть тела выше ног. Убийство создаёт замедляющее поле.",
-    "keybind": "X",
-    "ult_points": 8,
-    "debuff": 4.0,
-    "windup": null,
-    "demo": "path"
-  }
-]
+  "abilities": [
+    {
+      "type": "basic",
+      "name": "trademark",
+      "description": "Достать ловушку. ОГОНЬ — разместить на поверхности. При обнаружении врага ведёт отсчёт и дестабилизирует область, создавая замедляющее поле.",
+      "keybind": "C",
+      "uses": 1,
+      "cost": 200,
+      "duration": 4.0,
+      "debuff": 4.0,
+      "demo": "path",
+      "mechanics": [
+        "trap",
+        "slow",
+        "info_trigger"
+      ],
+      "health": 20
+    },
+    {
+      "type": "basic",
+      "name": "headhunter",
+      "description": "Активировать, чтобы достать тяжёлый пистолет. АЛЬТ. ОГОНЬ — прицеливание через прицел.",
+      "keybind": "Q",
+      "uses": 8,
+      "cost": 100,
+      "demo": "path",
+      "mechanics": [
+        "damage",
+        "weapon"
+      ],
+      "damage_max": 159
+    },
+    {
+      "type": "signature",
+      "name": "rendezvous",
+      "description": "Достать якорь телепорта. ОГОНЬ — разместить на земле. Находясь в радиусе действия, повторно активировать для мгновенной телепортации к якорю.",
+      "keybind": "E",
+      "uses": 1,
+      "cost": 0,
+      "cooldown": 30,
+      "demo": "path",
+      "mechanics": [
+        "teleport"
+      ],
+      "health": 50
+    },
+    {
+      "type": "ultimate",
+      "name": "tour de force",
+      "description": "Активировать, чтобы призвать мощную снайперскую винтовку, убивающую при попадании в любую часть тела выше ног. Убийство создаёт замедляющее поле.",
+      "keybind": "X",
+      "ult_points": 8,
+      "debuff": 4.0,
+      "windup": null,
+      "demo": "path",
+      "mechanics": [
+        "damage",
+        "weapon",
+        "slow"
+      ],
+      "damage_max": 255
+    }
+  ]
+}

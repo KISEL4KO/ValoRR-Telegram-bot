@@ -1,44 +1,74 @@
-[
-  {
-    "type": "basic",
-    "name": "pick-me-up",
-    "description": "МГНОВЕННО поглотить жизненную энергию павшего врага, которому Clove нанесла урон или которого убила, получая ускорение и временное здоровье.",
-    "keybind": "C",
-    "uses": 1,
-    "cost": 200,
-    "duration": 8.0,
-    "demo": "path"
+{
+  "agent": "clove",
+  "role": "Controller",
+  "release_patch": "8.05",
+  "full_buy_cost": 600,
+  "ult_points": 8,
+  "radar": {
+    "mobility": 2,
+    "vision": 5,
+    "recon": 1,
+    "lockdown": 2,
+    "disrupt": 4
   },
-  {
-    "type": "basic",
-    "name": "meddle",
-    "description": "Достать фрагмент эссенции бессмертия. ОГОНЬ — бросить фрагмент, который взрывается после короткой задержки и временно ослабляет (Decay) всех задетых врагов.",
-    "keybind": "Q",
-    "uses": 1,
-    "cost": 250,
-    "windup": 0.75,
-    "debuff": 5.0,
-    "demo": "path"
-  },
-  {
-    "type": "signature",
-    "name": "ruse",
-    "description": "Достать карту поля боя. ОГОНЬ — выбрать точки для дымов, АЛЬТ. ОГОНЬ — подтвердить. Можно использовать после смерти в ограниченном радиусе.",
-    "keybind": "E",
-    "uses": 2,
-    "cost": 150,
-    "cooldown": 40,
-    "duration": 13.5,
-    "demo": "path"
-  },
-  {
-    "type": "ultimate",
-    "name": "not dead yet",
-    "description": "После смерти активировать для воскрешения. После возрождения Clove должна совершить убийство или помощь в течение ограниченного времени, иначе снова погибнет.",
-    "keybind": "X",
-    "ult_points": 8,
-    "duration": 10.0,
-    "windup": 0.7,
-    "demo": "path"
-  }
-]
+  "abilities": [
+    {
+      "type": "basic",
+      "name": "pick-me-up",
+      "description": "МГНОВЕННО поглотить жизненную энергию павшего врага, которому Clove нанесла урон или которого убила, получая ускорение и временное здоровье.",
+      "keybind": "C",
+      "uses": 1,
+      "cost": 200,
+      "duration": 8.0,
+      "demo": "path",
+      "mechanics": [
+        "speed_boost",
+        "shield"
+      ]
+    },
+    {
+      "type": "basic",
+      "name": "meddle",
+      "description": "Достать фрагмент эссенции бессмертия. ОГОНЬ — бросить фрагмент, который взрывается после короткой задержки и временно ослабляет (Decay) всех задетых врагов.",
+      "keybind": "Q",
+      "uses": 1,
+      "cost": 250,
+      "windup": 0.75,
+      "debuff": 5.0,
+      "demo": "path",
+      "mechanics": [
+        "decay"
+      ],
+      "damage_max": 90
+    },
+    {
+      "type": "signature",
+      "name": "ruse",
+      "description": "Достать карту поля боя. ОГОНЬ — выбрать точки для дымов, АЛЬТ. ОГОНЬ — подтвердить. Можно использовать после смерти в ограниченном радиусе.",
+      "keybind": "E",
+      "uses": 2,
+      "cost": 150,
+      "cooldown": 40,
+      "duration": 13.5,
+      "demo": "path",
+      "mechanics": [
+        "smoke",
+        "post_death_smoke"
+      ]
+    },
+    {
+      "type": "ultimate",
+      "name": "not dead yet",
+      "description": "После смерти активировать для воскрешения. После возрождения Clove должна совершить убийство или помощь в течение ограниченного времени, иначе снова погибнет.",
+      "keybind": "X",
+      "ult_points": 8,
+      "duration": 10.0,
+      "windup": 0.7,
+      "demo": "path",
+      "mechanics": [
+        "revive",
+        "combat_stim"
+      ]
+    }
+  ]
+}

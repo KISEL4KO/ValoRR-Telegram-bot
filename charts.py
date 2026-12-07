@@ -1,11 +1,11 @@
 from io import BytesIO
-from pathlib import Path
 import json
+from pathlib import Path
 
+import numpy as np
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
-# Палитра в стиле VALORANT
 BG_COLOR = "#0F1923"
 PANEL_COLOR = "#162432"
 TEXT_COLOR = "#ECE8E1"
@@ -15,17 +15,28 @@ ACCENT_CYAN = "#00E5FF"
 ACCENT_GOLD = "#F5C542"
 ACCENT_PURPLE = "#A855F7"
 
+RANK_LABELS = {1: "E", 2: "D", 3: "C", 4: "B", 5: "A", 6: "S"}
+RADAR_KEYS = [
+    ("mobility", "Мобильность"),
+    ("vision", "Вижн"),
+    ("recon", "Разведка"),
+    ("lockdown", "Локдаун"),
+    ("disrupt", "Дизрапт\nи урон"),
+]
 
-def load_all_stats(stats_dir: Path) -> dict[str, list[dict]]:
-    """Загружает все JSON из папки statistics для расчёта средних значений по игре."""
-    result: dict[str, list[dict]] = {}
+
+def load_all_stats(stats_dir: Path) -> dict[str, dict]:
+    """Загружает все JSON из statistics/ (поддерживает dict-формат и старый list)."""
+    result: dict[str, dict] = {}
     if not stats_dir.exists():
         return result
     for p in stats_dir.glob("*.json"):
         try:
             data = json.loads(p.read_text(encoding="utf-8-sig"))
-            if isinstance(data, list):
+            if isinstance(data, dict) and "abilities" in data:
                 result[p.stem] = data
+            elif isinstance(data, list):
+                result[p.stem] = {"agent": p.stem, "abilities": data}
         except (OSError, json.JSONDecodeError):
             continue
     return result
@@ -34,128 +45,134 @@ def load_all_stats(stats_dir: Path) -> dict[str, list[dict]]:
 def _ability_full_cost(ab: dict) -> int:
     cost = ab.get("cost") or 0
     uses = ab.get("uses") or 1
-    # У сигнатурных способностей 1-й заряд бесплатный
     if ab.get("type") == "signature" and cost > 0 and uses > 1:
         return int(cost * (uses - 1))
     return int(cost * uses)
 
 
+def _doc_buy_cost(doc: dict) -> int:
+    if doc.get("full_buy_cost") is not None:
+        return int(doc["full_buy_cost"])
+    return sum(
+        _ability_full_cost(a)
+        for a in doc.get("abilities", [])
+        if a.get("type") in ("basic", "signature")
+    )
+
+
 def _to_png(fig: Figure) -> bytes:
     buf = BytesIO()
-    FigureCanvasAgg(fig).print_png(buf)
-    buf.seek(0)
-    return buf.getvalue()
+    try:
+        FigureCanvasAgg(fig).print_png(buf)
+        return buf.getvalue()
+    finally:
+        fig.clear()
+
+
+def _draw_jojo_radar(ax, radar: dict[str, int]) -> None:
+    """Рисует 5-угольный радар характеристик в стиле стендов из JoJo."""
+    values = [int(radar.get(k, 1)) for k, _ in RADAR_KEYS]
+    labels = [lbl for _, lbl in RADAR_KEYS]
+
+    angles = np.linspace(0, 2 * np.pi, len(labels), endpoint=False).tolist()
+    angles_closed = angles + angles[:1]
+    vals_closed = values + values[:1]
+
+    ax.set_facecolor(PANEL_COLOR)
+    ax.set_theta_offset(np.pi / 2)
+    ax.set_theta_direction(-1)
+    ax.set_ylim(0, 6.2)
+
+    ax.set_yticks([1, 2, 3, 4, 5, 6])
+    ax.set_yticklabels([])
+    ax.set_xticks(angles)
+    ax.set_xticklabels([])
+    ax.yaxis.grid(True, color="#2A3E52", linestyle="--", linewidth=0.8)
+    ax.xaxis.grid(True, color="#334B63", linewidth=0.9)
+    ax.spines["polar"].set_color(ACCENT_GOLD)
+    ax.spines["polar"].set_linewidth(1.6)
+
+    for r, letter in RANK_LABELS.items():
+        ax.text(
+            0.12,
+            r - 0.15,
+            letter,
+            color=MUTED_COLOR,
+            fontsize=8,
+            fontweight="bold",
+            ha="left",
+            va="center",
+        )
+
+    ax.plot(angles_closed, vals_closed, color=ACCENT_RED, linewidth=2.6)
+    ax.fill(angles_closed, vals_closed, color=ACCENT_RED, alpha=0.35)
+    ax.scatter(angles, values, color=ACCENT_GOLD, edgecolor=BG_COLOR, s=50, zorder=5)
+
+    for angle, label, val in zip(angles, labels, values):
+        rank = RANK_LABELS.get(val, "?")
+        deg = np.degrees(angle)
+        if np.isclose(deg, 0):
+            ha, va, r_pos = "center", "bottom", 6.8
+        elif 0 < deg < 180:
+            ha, va, r_pos = "left", "center", 6.9
+        else:
+            ha, va, r_pos = "right", "center", 6.9
+
+        ax.text(
+            angle,
+            r_pos,
+            f"{label}\n[{rank}]",
+            color=TEXT_COLOR,
+            fontsize=10,
+            fontweight="bold",
+            ha=ha,
+            va=va,
+            clip_on=False,
+        )
 
 
 def render_agent_stats(
     agent_name: str,
-    stats: list[dict],
-    all_stats: dict[str, list[dict]],
+    agent_doc: dict,
+    all_docs: dict[str, dict] | None = None,
 ) -> bytes:
-    """Общий дашборд по персонажу: экономика закупа + тайминги способностей."""
-    fig = Figure(figsize=(10, 4.8), dpi=130, facecolor=BG_COLOR)
-    ax_cost, ax_time = fig.subplots(1, 2)
+    """Карточка агента: 5-угольный JoJo-радар + строка с закупом и средним по игре."""
+    radar = agent_doc.get("radar", {})
 
-    for ax in (ax_cost, ax_time):
-        ax.set_facecolor(PANEL_COLOR)
-        ax.tick_params(colors=TEXT_COLOR, labelsize=9)
-        for spine in ax.spines.values():
-            spine.set_color("#263849")
+    fig = Figure(figsize=(6.8, 6.5), dpi=140, facecolor=BG_COLOR)
+    ax_radar = fig.add_subplot(111, projection="polar")
+    _draw_jojo_radar(ax_radar, radar)
 
-    # --- Левый график: стоимость полного закупа по способностям ---
-    buyable = [ab for ab in stats if ab.get("type") in ("basic", "signature")]
-    labels = [f"[{ab.get('keybind') or '?'}] {str(ab.get('name', '')).title()}" for ab in buyable]
-    costs = [_ability_full_cost(ab) for ab in buyable]
-    total_cost = sum(costs)
+    role = agent_doc.get("role") or ""
+    title = f"{agent_name}" + (f" · {role}" if role else "")
+    fig.suptitle(title, color=TEXT_COLOR, fontsize=15, fontweight="bold", y=0.96)
 
-    # Средний полный закуп по всем агентам
-    all_totals = [
-        sum(_ability_full_cost(ab) for ab in ag if ab.get("type") in ("basic", "signature"))
-        for ag in all_stats.values()
-    ]
-    avg_total = sum(all_totals) / len(all_totals) if all_totals else 0
+    buy_cost = _doc_buy_cost(agent_doc)
+    footer_parts = [f"Закуп: {buy_cost} кр."]
+    if all_docs:
+        all_totals = [_doc_buy_cost(d) for d in all_docs.values()]
+        if all_totals:
+            avg_total = sum(all_totals) / len(all_totals)
+            footer_parts.append(f"Ср. по игре: {avg_total:.0f} кр.")
+    patch = agent_doc.get("release_patch")
+    if patch:
+        footer_parts.append(f"Патч: {patch}")
 
-    bars = ax_cost.barh(labels, costs, color=ACCENT_RED, height=0.55)
-    ax_cost.invert_yaxis()
-    ax_cost.set_title(
-        f"Экономика (полный закуп: {total_cost} кр.)",
-        color=TEXT_COLOR, fontsize=11, fontweight="bold", pad=10,
+    fig.text(
+        0.5,
+        0.03,
+        "   |   ".join(footer_parts),
+        ha="center",
+        color=MUTED_COLOR,
+        fontsize=9,
     )
-    ax_cost.set_xlabel("Кредиты", color=MUTED_COLOR, fontsize=9)
-    max_c = max(costs, default=200)
-    ax_cost.set_xlim(0, max(max_c * 1.28, 100))
 
-    for bar, val in zip(bars, costs):
-        label = "бесплатно" if val == 0 else f"{val} кр."
-        ax_cost.text(
-            val + max_c * 0.03,
-            bar.get_y() + bar.get_height() / 2,
-            label,
-            va="center", color=TEXT_COLOR, fontsize=8.5,
-        )
-
-    # --- Правый график: тайминги способностей ---
-    timed_labels, windups, durations, debuffs = [], [], [], []
-    for ab in stats:
-        w = ab.get("windup") or 0
-        d = ab.get("duration") or ab.get("duration_PF") or 0
-        db = ab.get("debuff") or 0
-        if w or d or db:
-            timed_labels.append(f"[{ab.get('keybind') or '★'}] {str(ab.get('name', '')).title()}")
-            windups.append(w)
-            durations.append(d)
-            debuffs.append(db)
-
-    if timed_labels:
-        y = list(range(len(timed_labels)))
-        h = 0.25
-        ax_time.barh([i - h for i in y], windups, height=h, color=ACCENT_GOLD, label="Задержка")
-        ax_time.barh(y, durations, height=h, color=ACCENT_CYAN, label="Длительность")
-        ax_time.barh([i + h for i in y], debuffs, height=h, color=ACCENT_PURPLE, label="Дебафф")
-        ax_time.set_yticks(y)
-        ax_time.set_yticklabels(timed_labels)
-        ax_time.invert_yaxis()
-        ax_time.legend(
-            facecolor=BG_COLOR, edgecolor="#263849",
-            labelcolor=TEXT_COLOR, fontsize=8, loc="lower right",
-        )
-    else:
-        ax_time.text(
-            0.5, 0.5, "Нет данных по таймингам",
-            ha="center", va="center", color=MUTED_COLOR, transform=ax_time.transAxes,
-        )
-
-    ax_time.set_title("Тайминги способностей (сек.)", color=TEXT_COLOR, fontsize=11, fontweight="bold", pad=10)
-    ax_time.set_xlabel("Секунды", color=MUTED_COLOR, fontsize=9)
-
-    # Общий заголовок + подвал со сводкой
-    ult = next((ab for ab in stats if ab.get("type") == "ultimate"), None)
-    ult_pts = ult.get("ult_points") if ult else None
-    all_ults = [
-        ab["ult_points"]
-        for ag in all_stats.values()
-        for ab in ag
-        if ab.get("type") == "ultimate" and ab.get("ult_points")
-    ]
-    avg_ult = sum(all_ults) / len(all_ults) if all_ults else 0
-
-    footer = f"Средний закуп по игре: {avg_total:.0f} кр."
-    if ult_pts is not None:
-        footer += f"   |   Ульта: {ult_pts} очк. (среднее: {avg_ult:.1f})"
-
-    fig.suptitle(f"Статистика агента: {agent_name}", color=TEXT_COLOR, fontsize=14, fontweight="bold", y=0.97)
-    fig.text(0.5, 0.02, footer, ha="center", color=MUTED_COLOR, fontsize=9.5)
-    fig.subplots_adjust(left=0.20, right=0.97, top=0.84, bottom=0.16, wspace=0.48)
+    fig.subplots_adjust(left=0.20, right=0.80, top=0.81, bottom=0.13)
     return _to_png(fig)
 
 
-def render_ability_stats(
-    agent_name: str,
-    ab: dict,
-    all_stats: dict[str, list[dict]],
-) -> bytes | None:
-    """График для конкретной способности: тайминги и сравнение цены/ульты со средним."""
-    metrics: list[tuple[str, float, str]] = []
+def render_ability_stats(agent_name: str, ab: dict) -> bytes | None:
+    """График временных параметров конкретной способности."""
     field_map = [
         ("windup", "Задержка", ACCENT_GOLD),
         ("max_cast_duration", "Макс. каст", ACCENT_GOLD),
@@ -165,90 +182,56 @@ def render_ability_stats(
         ("debuff", "Дебафф", ACCENT_PURPLE),
         ("cooldown", "Кулдаун", ACCENT_RED),
     ]
-    for key, label, color in field_map:
-        val = ab.get(key)
-        if isinstance(val, (int, float)) and val > 0:
-            metrics.append((label, float(val), color))
+    metrics = [
+        (label, float(val), color)
+        for key, label, color in field_map
+        if isinstance((val := ab.get(key)), (int, float)) and val > 0
+    ]
 
-    # Сравнение цены или очков ульты со средним по тому же типу способностей
-    ab_type = ab.get("type")
-    compare_info: tuple[str, float, float, str] | None = None
-    if ab_type == "ultimate" and ab.get("ult_points"):
-        vals = [
-            x["ult_points"]
-            for ag in all_stats.values()
-            for x in ag
-            if x.get("type") == "ultimate" and x.get("ult_points")
-        ]
-        if vals:
-            compare_info = ("Очки ульты", float(ab["ult_points"]), sum(vals) / len(vals), "очк.")
-    elif ab_type in ("basic", "signature") and ab.get("cost") is not None:
-        vals = [
-            x["cost"]
-            for ag in all_stats.values()
-            for x in ag
-            if x.get("type") == ab_type and x.get("cost") is not None
-        ]
-        if vals:
-            compare_info = ("Цена 1 заряда", float(ab["cost"]), sum(vals) / len(vals), "кр.")
-
-    if not metrics and not compare_info:
+    if not metrics:
         return None
 
-    ncols = 2 if (metrics and compare_info) else 1
-    fig = Figure(figsize=(8.5 if ncols == 2 else 5.5, 3.6), dpi=130, facecolor=BG_COLOR)
-    axes = fig.subplots(1, ncols)
-    if ncols == 1:
-        axes = [axes]
+    fig = Figure(figsize=(6.2, 3.4), dpi=130, facecolor=BG_COLOR)
+    ax = fig.add_subplot(111)
+    ax.set_facecolor(PANEL_COLOR)
+    ax.tick_params(colors=TEXT_COLOR, labelsize=9)
+    for spine in ax.spines.values():
+        spine.set_color("#263849")
 
-    for ax in axes:
-        ax.set_facecolor(PANEL_COLOR)
-        ax.tick_params(colors=TEXT_COLOR, labelsize=9)
-        for spine in ax.spines.values():
-            spine.set_color("#263849")
-
-    idx = 0
-    if metrics:
-        ax = axes[idx]
-        idx += 1
-        names = [m[0] for m in metrics]
-        vals = [m[1] for m in metrics]
-        cols = [m[2] for m in metrics]
-        bars = ax.barh(names, vals, color=cols, height=0.55)
-        ax.invert_yaxis()
-        ax.set_title("Временные параметры (сек.)", color=TEXT_COLOR, fontsize=10.5, fontweight="bold")
-        max_v = max(vals)
-        ax.set_xlim(0, max_v * 1.28)
-        for bar, v in zip(bars, vals):
-            ax.text(
-                v + max_v * 0.03,
-                bar.get_y() + bar.get_height() / 2,
-                f"{v:g} с",
-                va="center", color=TEXT_COLOR, fontsize=8.5,
-            )
-
-    if compare_info:
-        ax = axes[idx]
-        title, cur_val, avg_val, unit = compare_info
-        bars = ax.bar(
-            ["Эта способка", "Среднее по игре"],
-            [cur_val, avg_val],
-            color=[ACCENT_RED, MUTED_COLOR],
-            width=0.5,
+    names = [m[0] for m in metrics]
+    vals = [m[1] for m in metrics]
+    cols = [m[2] for m in metrics]
+    bars = ax.barh(names, vals, color=cols, height=0.55)
+    ax.invert_yaxis()
+    ax.set_title("Временные параметры (сек.)", color=TEXT_COLOR, fontsize=10.5, fontweight="bold")
+    max_v = max(vals)
+    ax.set_xlim(0, max_v * 1.25)
+    for bar, v in zip(bars, vals):
+        ax.text(
+            v + max_v * 0.03,
+            bar.get_y() + bar.get_height() / 2,
+            f"{v:g} с",
+            va="center",
+            color=TEXT_COLOR,
+            fontsize=8.5,
         )
-        ax.set_title(title, color=TEXT_COLOR, fontsize=10.5, fontweight="bold")
-        max_v = max(cur_val, avg_val, 1)
-        ax.set_ylim(0, max_v * 1.28)
-        for bar, v in zip(bars, [cur_val, avg_val]):
-            ax.text(
-                bar.get_x() + bar.get_width() / 2,
-                v + max_v * 0.04,
-                f"{v:.1f}".rstrip("0").rstrip(".") + f" {unit}",
-                ha="center", color=TEXT_COLOR, fontsize=9,
-            )
+
+    extras = []
+    if ab.get("damage_max"):
+        extras.append(f"Макс. урон: {ab['damage_max']} HP")
+    if ab.get("health"):
+        extras.append(f"Прочность объекта: {ab['health']} HP")
+    if extras:
+        fig.text(0.5, 0.03, "   |   ".join(extras), ha="center", color=MUTED_COLOR, fontsize=9)
 
     key = ab.get("keybind") or "★"
     ab_name = str(ab.get("name", "?")).title()
-    fig.suptitle(f"{agent_name} — [{key}] {ab_name}", color=TEXT_COLOR, fontsize=13, fontweight="bold", y=0.96)
-    fig.subplots_adjust(left=0.20 if metrics else 0.14, right=0.96, top=0.80, bottom=0.14, wspace=0.35)
+    fig.suptitle(
+        f"{agent_name} — [{key}] {ab_name}",
+        color=TEXT_COLOR,
+        fontsize=13,
+        fontweight="bold",
+        y=0.95,
+    )
+    fig.subplots_adjust(left=0.24, right=0.95, top=0.78, bottom=0.16)
     return _to_png(fig)

@@ -9,9 +9,9 @@ from pathlib import Path
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import CommandStart
 from aiogram.filters.callback_data import CallbackData
-from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import (
     BufferedInputFile,
     CallbackQuery,
@@ -21,23 +21,20 @@ from aiogram.types import (
     InputRichMessage,
     Message,
 )
-from charts import load_all_stats, render_ability_stats, render_agent_stats
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from dotenv import load_dotenv
 
+from charts import load_all_stats, render_ability_stats, render_agent_stats
 from db_helper import (
     DB_PATH,
+    get_abilities,
+    get_agent,
     get_agents_by_role,
-    get_by_agent,
-    get_data,
+    get_all_agent_names,
     get_db_version,
     get_roles,
 )
 from sync import sync_agents
-
-import json
-
-
 
 load_dotenv()
 TOKEN = getenv("BOT_TOKEN")
@@ -46,30 +43,32 @@ if not TOKEN:
 
 dp = Dispatcher()
 
-# Папка с лором: lore/jett.txt, lore/kayo.txt (для "KAY/O") и т.д.
-# Там же видео для лора: lore/jett_present_video.mp4 (без звука — покажется как гифка)
-LORE_DIR = Path(__file__).parent / "lore"
+BASE_DIR = Path(__file__).resolve().parent
+LORE_DIR = BASE_DIR / "lore"
+ABILITIES_DIR = BASE_DIR / "statistics"
 
-anim_cache: dict[str, str] = {}   # имя видео -> file_id в Telegram (повторно не загружаем)
-lore_anims: dict[int, int] = {}   # chat_id -> id сообщения с гифкой, которое надо убрать при уходе
-ALL_STATS: dict[str, list[dict]] = {}
-MAX_MSG = 4000  # лимит сообщения Telegram — 4096, оставляем запас
+anim_cache: dict[str, str] = {}   # имя видео -> file_id в Telegram
+lore_anims: dict[int, int] = {}   # chat_id -> message_id гифки лора
+ALL_STATS: dict[str, dict] = {}   # кэш JSON-файлов из statistics/
+MAX_MSG = 4000                    # лимит Telegram — 4096, оставляем запас
 
-# Порядок способностей в карточке
 SLOT_ORDER = {"Ability1": 1, "Ability2": 2, "Grenade": 3, "Ultimate": 4, "Passive": 5}
 SLOT_NAMES = {
-    "Ability1": "Q", "Ability2": "E", "Grenade": "C",
-    "Ultimate": "X (ульта)", "Passive": "Пассивка",
+    "Ability1": "Q",
+    "Ability2": "E",
+    "Grenade": "C",
+    "Ultimate": "X (ульта)",
+    "Passive": "Пассивка",
 }
 
-ABILITIES_DIR = Path(__file__).parent / "statistics"   # abilities/hush.json, abilities/kayo.json ...
-
-KEY_ORDER = {"Q": 1, "E": 2, "C": 3, "X": 4}          # порядок кнопок; пассивка идёт последней
+KEY_ORDER = {"Q": 1, "E": 2, "C": 3, "X": 4}
 TYPE_NAMES = {
-    "passive": "пассивка", "basic": "обычная",
-    "signature": "сигнатурная", "ultimate": "ультимейт",
+    "passive": "пассивка",
+    "basic": "обычная",
+    "signature": "сигнатурная",
+    "ultimate": "ультимейт",
 }
-# (ключ в JSON, подпись, единица) — порядок строк в карточке
+
 STAT_FIELDS = [
     ("cost", "💰 Цена", " кр."),
     ("ult_points", "⭐ Очки ульты", ""),
@@ -82,26 +81,42 @@ STAT_FIELDS = [
     ("duration_PF", "⏳ Длительность (огонь)", " с"),
     ("duration_AF", "⏳ Длительность (альт. огонь)", " с"),
     ("debuff", "💫 Дебафф", " с"),
+    ("damage_max", "💥 Макс. урон", " HP"),
+    ("health", "🛡 Прочность", " HP"),
 ]
 
-# ---------- Данные, которые передают кнопки ----------
-# Telegram ограничивает callback_data 64 байтами — uuid (36) влезает
+RU_TO_FILE = {
+    "бримстоун": "brimstone", "вайпер": "viper", "омен": "omen",
+    "киллджой": "killjoy", "сайфер": "cypher", "сова": "sova",
+    "сейдж": "sage", "феникс": "phoenix", "джетт": "jett",
+    "рейна": "reyna", "рейз": "raze", "брич": "breach",
+    "скай": "skye", "йору": "yoru", "астра": "astra",
+    "кайо": "kayo", "чембер": "chamber", "неон": "neon",
+    "фейд": "fade", "харбор": "harbor", "гекко": "gekko",
+    "дэдлок": "deadlock", "изо": "iso", "клов": "clove",
+    "вайс": "vyse", "техо": "tejo", "вэйлэй": "waylay",
+    "вето": "veto", "миск": "miks", "микс": "miks", "хаш": "hush",
+}
+
+
+# ---------- CallbackData ----------
 
 class MenuCb(CallbackData, prefix="menu"):
     action: str          # main / roles / version
 
 
 class RoleCb(CallbackData, prefix="role"):
-    role: str            # "Дуэлянт"
+    role: str
 
 
 class AgentCb(CallbackData, prefix="agent"):
     uuid: str
-    view: str            # card / abilities / lore
+    view: str            # card / abilities / lore / stats
+
 
 class AbilityCb(CallbackData, prefix="ab"):
     uuid: str
-    idx: int             # позиция способности в JSON-списке
+    idx: int
 
 
 # ---------- Клавиатуры ----------
@@ -148,13 +163,14 @@ def agent_kb(agent: dict, current: str) -> InlineKeyboardMarkup:
     kb.adjust(2)
     return kb.as_markup()
 
+
 def ordered_abilities(stats: list[dict]) -> list[tuple[int, dict]]:
-    # idx оставляем исходным (по нему ищем способность в JSON), меняем только порядок кнопок
-    def key(item):
+    def key(item: tuple[int, dict]) -> int:
         ab = item[1]
         if ab.get("type") == "passive":
             return 5
         return KEY_ORDER.get(str(ab.get("keybind", "")).upper(), 99)
+
     return sorted(enumerate(stats), key=key)
 
 
@@ -171,14 +187,13 @@ def abilities_kb(agent: dict, stats: list[dict]) -> InlineKeyboardMarkup:
     for i, ab in ordered_abilities(stats):
         kb.button(text=ability_label(ab), callback_data=AbilityCb(uuid=agent["uuid"], idx=i))
     kb.adjust(3)
-    # кнопки способностей сверху, обычная навигация (карточка/лор/назад) снизу
     return InlineKeyboardMarkup(inline_keyboard=kb.as_markup().inline_keyboard + base.inline_keyboard)
 
 
 def ability_kb(agent: dict, stats: list[dict], current: int) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     for i, ab in ordered_abilities(stats):
-        if i != current:   # текущую не показываем: иначе edit_text вернёт "message is not modified"
+        if i != current:
             kb.button(text=ability_label(ab), callback_data=AbilityCb(uuid=agent["uuid"], idx=i))
     kb.adjust(3)
     back = InlineKeyboardBuilder()
@@ -186,60 +201,47 @@ def ability_kb(agent: dict, stats: list[dict], current: int) -> InlineKeyboardMa
     return InlineKeyboardMarkup(inline_keyboard=kb.as_markup().inline_keyboard + back.as_markup().inline_keyboard)
 
 
-# ---------- Тексты ----------
+# ---------- Тексты и файлы ----------
 
-def card_text(agent: dict) -> str:
-    return (
-        f"<b>{agent['name']}</b> — {agent['role'] or 'без роли'}\n\n"
-        f"{agent['description'] or ''}"
-    )
-
-
-def abilities_text(agent: dict) -> str:
-    abilities = get_by_agent("abilities", agent["uuid"], DB_PATH)
-    abilities.sort(key=lambda a: SLOT_ORDER.get(a["slot"], 99))
-    parts = [f"<b>Способности {agent['name']}</b>"]
-    for ab in abilities:
-        key = SLOT_NAMES.get(ab["slot"], ab["slot"])
-        parts.append(f"<b>[{key}] {ab['name']}</b>\n{ab['description'] or ''}")
-    return "\n\n".join(parts)
-
-
-# Если valorant-api отдаёт имена по-русски — переводим их в имя файла
-RU_TO_FILE = {
-    "бримстоун": "brimstone", "вайпер": "viper", "омен": "omen",
-    "киллджой": "killjoy", "сайфер": "cypher", "сова": "sova",
-    "сейдж": "sage", "феникс": "phoenix", "джетт": "jett",
-    "рейна": "reyna", "рейз": "raze", "брич": "breach",
-    "скай": "skye", "йору": "yoru", "астра": "astra",
-    "кайо": "kayo", "чембер": "chamber", "неон": "neon",
-    "фейд": "fade", "харбор": "harbor", "гекко": "gekko",
-    "дэдлок": "deadlock", "изо": "iso", "клов": "clove",
-    "вайс": "vyse", "техо": "tejo", "вэйлэй": "waylay",
-    "вето": "veto", "миск": "miks", "микс": "miks", "хаш": "hush",
-}
+def agent_file_stem(name: str) -> str:
+    key = re.sub(r"\W", "", name.lower())
+    return RU_TO_FILE.get(key, key)
 
 
 def lore_path(name: str) -> Path:
-    # "KAY/O" -> kayo.txt, "Jett" -> jett.txt; убираем всё, кроме букв и цифр
-    key = re.sub(r"\W", "", name.lower())
-    return LORE_DIR / (RU_TO_FILE.get(key, key) + ".txt")
+    return LORE_DIR / f"{agent_file_stem(name)}.txt"
+
+
+def load_agent_doc(agent: dict) -> dict:
+    return ALL_STATS.get(agent_file_stem(agent["name"]), {})
+
 
 def load_ability_stats(agent: dict) -> list[dict]:
-    path = ABILITIES_DIR / (lore_path(agent["name"]).stem + ".json")
-    if not path.exists():
-        return []
-    try:
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
-    except (OSError, json.JSONDecodeError) as e:
-        logging.warning("Не прочитал %s: %s", path.name, e)
-        return []
-    return data if isinstance(data, list) else []
+    return load_agent_doc(agent).get("abilities", [])
+
+
+def card_text(agent: dict) -> str:
+    name = html.escape(agent["name"])
+    role = html.escape(agent["role"]) if agent["role"] else "без роли"
+    desc = agent["description"] or ""
+    return f"<b>{name}</b> — {role}\n\n{desc}"
+
+
+def abilities_text(agent: dict) -> str:
+    abilities = get_abilities(agent["uuid"], DB_PATH)
+    abilities.sort(key=lambda a: SLOT_ORDER.get(a["slot"], 99))
+    parts = [f"<b>Способности {html.escape(agent['name'])}</b>"]
+    for ab in abilities:
+        key = html.escape(SLOT_NAMES.get(ab["slot"], ab["slot"] or "?"))
+        ab_name = html.escape(ab["name"])
+        desc = ab["description"] or ""
+        parts.append(f"<b>[{key}] {ab_name}</b>\n{desc}")
+    return "\n\n".join(parts)
 
 
 def fmt_num(v) -> str:
     if isinstance(v, (int, float)):
-        return f"{v:g}".replace(".", ",")      # 0.75 -> 0,75; 30.0 -> 30
+        return f"{v:g}".replace(".", ",")
     return str(v)
 
 
@@ -271,22 +273,18 @@ def ability_text(ab: dict) -> str:
         parts.append("Данных пока нет.")
     return "\n\n".join(parts)
 
+
 def log_missing_lore() -> None:
-    # При старте пишем в лог агентов без файла лора — сразу видно, где не совпало имя
     missing = [
-        a["name"]
-        for role in get_roles(DB_PATH)
-        for a in get_agents_by_role(role, DB_PATH)
-        if not lore_path(a["name"]).exists()
+        name
+        for name in get_all_agent_names(DB_PATH)
+        if not lore_path(name).exists()
     ]
     if missing:
         logging.warning("Нет файла лора для: %s", ", ".join(missing))
 
 
 def lore_markdown(agent: dict) -> str | None:
-    # Текст для Rich Message: файл лора уже написан в Markdown ("### Заголовок",
-    # таблицы "| a | b |", списки "- ..."), поэтому отдаём его как есть.
-    # Экранировать ничего не нужно — это не HTML-режим.
     path = lore_path(agent["name"])
     if not path.exists():
         return None
@@ -295,17 +293,12 @@ def lore_markdown(agent: dict) -> str | None:
 
 
 def lore_text(agent: dict) -> str:
-    # Запасной вариант (обычное HTML-сообщение), если Rich Message не отправилось
     title = f"<b>Лор {html.escape(agent['name'])}</b>"
     path = lore_path(agent["name"])
     if not path.exists():
         return f"{title}\n\nЛор пока не добавлен."
 
-    # utf-8-sig — чтобы не мешал BOM, который ставит Блокнот Windows
     raw = path.read_text(encoding="utf-8-sig").strip()
-
-    # Строки "### Заголовок" делаем жирными, остальной текст экранируем:
-    # бот работает в режиме HTML, и символы < > & в лоре сломали бы сообщение
     lines = []
     for line in raw.splitlines():
         if line.startswith("### "):
@@ -313,17 +306,27 @@ def lore_text(agent: dict) -> str:
         else:
             lines.append(html.escape(line))
     text = f"{title}\n\n" + "\n".join(lines).strip()
-    text = re.sub(r"\n{3,}", "\n\n", text)  # не больше одной пустой строки подряд
+    text = re.sub(r"\n{3,}", "\n\n", text)
 
-    # Обрезаем по границе строки, чтобы не разрезать тег <b>
     if len(text) > MAX_MSG:
         text = text[:MAX_MSG].rsplit("\n", 1)[0] + "\n\n…"
     return text
 
 
 # ---------- Показ экранов ----------
-# Текстовые сообщения редактируем, а сообщение с фото (карточку) удаляем и шлём новое:
-# у фото нельзя заменить подпись на длинный текст
+
+async def _safe_delete(bot: Bot, chat_id: int, message_id: int) -> None:
+    try:
+        await bot.delete_message(chat_id, message_id)
+    except TelegramBadRequest:
+        pass
+
+
+async def clear_lore_anim(bot: Bot, chat_id: int) -> None:
+    msg_id = lore_anims.pop(chat_id, None)
+    if msg_id:
+        await _safe_delete(bot, chat_id, msg_id)
+
 
 async def show_photo(
     call: CallbackQuery,
@@ -332,42 +335,41 @@ async def show_photo(
     caption: str,
     kb: InlineKeyboardMarkup,
 ) -> None:
-    await clear_lore_anim(call)
+    await clear_lore_anim(call.bot, call.message.chat.id)
     photo = BufferedInputFile(png, filename=filename)
     caption = caption[:1024]
     if call.message.photo:
-        await call.message.edit_media(
-            InputMediaPhoto(media=photo, caption=caption),
-            reply_markup=kb,
-        )
-    else:
-        await call.message.delete()
-        await call.message.answer_photo(photo, caption=caption, reply_markup=kb)
-
-async def clear_lore_anim(call: CallbackQuery) -> None:
-    # Гифка лора — отдельное сообщение над текстом; убираем её, когда уходим с экрана лора
-    msg_id = lore_anims.pop(call.message.chat.id, None)
-    if msg_id:
         try:
-            await call.bot.delete_message(call.message.chat.id, msg_id)
-        except TelegramBadRequest:
-            pass  # уже удалено пользователем или слишком старое
+            await call.message.edit_media(
+                InputMediaPhoto(media=photo, caption=caption),
+                reply_markup=kb,
+            )
+            return
+        except TelegramBadRequest as e:
+            if "message is not modified" in str(e):
+                return
+    await _safe_delete(call.bot, call.message.chat.id, call.message.message_id)
+    await call.message.answer_photo(photo, caption=caption, reply_markup=kb)
 
 
 async def show_text(call: CallbackQuery, text: str, kb: InlineKeyboardMarkup) -> None:
-    await clear_lore_anim(call)
-    if call.message.text is None:   # фото, гифка — у них нет текста, редактировать нельзя
-        await call.message.delete()
+    await clear_lore_anim(call.bot, call.message.chat.id)
+    if call.message.text is None:
+        await _safe_delete(call.bot, call.message.chat.id, call.message.message_id)
         await call.message.answer(text, reply_markup=kb)
     else:
-        await call.message.edit_text(text, reply_markup=kb)
+        try:
+            await call.message.edit_text(text, reply_markup=kb)
+        except TelegramBadRequest as e:
+            if "message is not modified" not in str(e):
+                raise
 
 
 async def show_card(call: CallbackQuery, agent: dict) -> None:
-    await clear_lore_anim(call)
+    await clear_lore_anim(call.bot, call.message.chat.id)
     kb = agent_kb(agent, "card")
-    caption = card_text(agent)[:1024]  # лимит подписи к фото
-    await call.message.delete()
+    caption = card_text(agent)[:1024]
+    await _safe_delete(call.bot, call.message.chat.id, call.message.message_id)
     if agent["portrait_url"]:
         await call.message.answer_photo(agent["portrait_url"], caption=caption, reply_markup=kb)
     else:
@@ -375,31 +377,25 @@ async def show_card(call: CallbackQuery, agent: dict) -> None:
 
 
 async def send_lore(message: Message, agent: dict, kb: InlineKeyboardMarkup) -> None:
-    # Пробуем Rich Message (таблицы, заголовки); если Telegram его не принял
-    # (сломанная разметка, слишком длинный текст, старый Bot API) — шлём обычный HTML
     md = lore_markdown(agent)
     if md is not None:
         try:
             await message.answer_rich(InputRichMessage(markdown=md), reply_markup=kb)
             return
-        except TelegramBadRequest as e:
+        except TelegramAPIError as e:
             logging.warning("Rich-лор %s не отправился, шлю обычный текст: %s", agent["name"], e)
     await message.answer(lore_text(agent), reply_markup=kb)
 
 
 async def show_lore(call: CallbackQuery, agent: dict) -> None:
     kb = agent_kb(agent, "lore")
-    # Rich Message нельзя получить через edit_text обычного сообщения,
-    # поэтому старое сообщение всегда удаляем и шлём новое
-    await clear_lore_anim(call)
-    await call.message.delete()
+    await clear_lore_anim(call.bot, call.message.chat.id)
+    await _safe_delete(call.bot, call.message.chat.id, call.message.message_id)
 
-    video = LORE_DIR / f"{lore_path(agent['name']).stem}_present_video.mp4"
+    video = LORE_DIR / f"{agent_file_stem(agent['name'])}_present_video.mp4"
     if video.exists():
-        # Гифка — отдельным сообщением сверху, лор с кнопками — под ней
         media = anim_cache.get(video.name) or FSInputFile(video)
         anim_msg = await call.message.answer_animation(media)
-        # Если в ролике есть звук, Telegram сохранит его как видео, а не гифку — берём то, что пришло
         media_obj = anim_msg.animation or anim_msg.video
         if media_obj:
             anim_cache[video.name] = media_obj.file_id
@@ -412,6 +408,7 @@ async def show_lore(call: CallbackQuery, agent: dict) -> None:
 
 @dp.message(CommandStart())
 async def cmd_start(message: Message) -> None:
+    await clear_lore_anim(message.bot, message.chat.id)
     await message.answer(
         "Привет! Здесь лор и способности агентов VALORANT.\nВыбери раздел:",
         reply_markup=main_menu_kb(),
@@ -433,20 +430,20 @@ async def on_roles(call: CallbackQuery) -> None:
 @dp.callback_query(MenuCb.filter(F.action == "version"))
 async def on_version(call: CallbackQuery) -> None:
     version = get_db_version(DB_PATH)
-    # "13.09.00.5777412" -> "13.09"
     version = ".".join(version.split(".")[:2]) if version else "неизвестна"
     await call.answer(f"Данные для патча {version}", show_alert=True)
 
 
 @dp.callback_query(RoleCb.filter())
 async def on_role(call: CallbackQuery, callback_data: RoleCb) -> None:
-    await show_text(call, f"<b>{callback_data.role}</b> — выбери агента:", agents_kb(callback_data.role))
+    role_title = html.escape(callback_data.role)
+    await show_text(call, f"<b>{role_title}</b> — выбери агента:", agents_kb(callback_data.role))
     await call.answer()
 
 
 @dp.callback_query(AgentCb.filter())
 async def on_agent(call: CallbackQuery, callback_data: AgentCb) -> None:
-    agent = get_data("agents", callback_data.uuid, False, DB_PATH)
+    agent = get_agent(callback_data.uuid, DB_PATH)
     if agent is None:
         await call.answer("Агент не найден", show_alert=True)
         return
@@ -457,13 +454,15 @@ async def on_agent(call: CallbackQuery, callback_data: AgentCb) -> None:
         stats = load_ability_stats(agent)
         await show_text(call, abilities_text(agent), abilities_kb(agent, stats))
     elif callback_data.view == "stats":
-        stats = load_ability_stats(agent)
-        if not stats:
+        doc = load_agent_doc(agent)
+        if not doc.get("abilities"):
             await call.answer("Нет данных для статистики", show_alert=True)
             return
-        png = await asyncio.to_thread(render_agent_stats, agent["name"], stats, ALL_STATS)
+        png = await asyncio.to_thread(render_agent_stats, agent["name"], doc, ALL_STATS)
         await show_photo(
-            call, png, f"{agent['uuid']}_stats.png",
+            call,
+            png,
+            f"{agent['uuid']}_stats.png",
             f"<b>📊 Статистика {html.escape(agent['name'])}</b>",
             agent_kb(agent, "stats"),
         )
@@ -474,10 +473,11 @@ async def on_agent(call: CallbackQuery, callback_data: AgentCb) -> None:
 
 @dp.callback_query(AbilityCb.filter())
 async def on_ability(call: CallbackQuery, callback_data: AbilityCb) -> None:
-    agent = get_data("agents", callback_data.uuid, False, DB_PATH)
+    agent = get_agent(callback_data.uuid, DB_PATH)
     if agent is None:
         await call.answer("Агент не найден", show_alert=True)
         return
+
     stats = load_ability_stats(agent)
     if not 0 <= callback_data.idx < len(stats):
         await call.answer("Данных о способности нет", show_alert=True)
@@ -486,7 +486,7 @@ async def on_ability(call: CallbackQuery, callback_data: AbilityCb) -> None:
     ab = stats[callback_data.idx]
     kb = ability_kb(agent, stats, callback_data.idx)
     text = ability_text(ab)
-    png = await asyncio.to_thread(render_ability_stats, agent["name"], ab, ALL_STATS)
+    png = await asyncio.to_thread(render_ability_stats, agent["name"], ab)
     if png:
         await show_photo(call, png, f"{agent['uuid']}_{callback_data.idx}.png", text, kb)
     else:
@@ -494,14 +494,14 @@ async def on_ability(call: CallbackQuery, callback_data: AbilityCb) -> None:
     await call.answer()
 
 
-# Любой другой текст — подсказка вместо эха
 @dp.message()
 async def fallback(message: Message) -> None:
     await message.answer("Пользуйся кнопками 👇", reply_markup=main_menu_kb())
 
 
 async def main() -> None:
-    # Обновляем базу при старте. requests блокирующий — запускаем в отдельном потоке.
+    global ALL_STATS
+
     try:
         await asyncio.to_thread(sync_agents, DB_PATH)
     except Exception as e:
@@ -511,7 +511,9 @@ async def main() -> None:
 
     LORE_DIR.mkdir(exist_ok=True)
     ABILITIES_DIR.mkdir(exist_ok=True)
+    ALL_STATS = load_all_stats(ABILITIES_DIR)
     log_missing_lore()
+
     bot = Bot(token=TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     await dp.start_polling(bot)
 

@@ -1,42 +1,73 @@
-[
-  {
-    "type": "basic",
-    "name": "stim beacon",
-    "description": "МГНОВЕННО бросить маячок перед собой. При приземлении создаёт поле, дающее союзникам ускорение стрельбы и передвижения.",
-    "keybind": "C",
-    "uses": 1,
-    "cost": 200,
-    "duration": 12,
-    "demo": "path"
+{
+  "agent": "brimstone",
+  "role": "Controller",
+  "release_patch": "Beta",
+  "full_buy_cost": 650,
+  "ult_points": 8,
+  "radar": {
+    "mobility": 2,
+    "vision": 6,
+    "recon": 1,
+    "lockdown": 3,
+    "disrupt": 5
   },
-  {
-    "type": "basic",
-    "name": "incendiary",
-    "description": "Достать гранатомёт. ОГОНЬ — выпустить зажигательную гранату, которая взрывается при остановке и создаёт горящую область.",
-    "keybind": "Q",
-    "uses": 1,
-    "cost": 250,
-    "duration": 7,
-    "demo": "path"
-  },
-  {
-    "type": "signature",
-    "name": "sky smoke",
-    "description": "Достать тактическую карту. ОГОНЬ — указать места сброса дымовых завес, АЛЬТ. ОГОНЬ — подтвердить и выпустить длительные дымовые облака.",
-    "keybind": "E",
-    "uses": 3,
-    "cost": 100,
-    "duration": 19.25,
-    "demo": "path"
-  },
-  {
-    "type": "ultimate",
-    "name": "orbital strike",
-    "description": "Достать тактическую карту. ОГОНЬ — вызвать орбитальный лазерный удар в выбранной точке, наносящий высокий периодический урон.",
-    "keybind": "X",
-    "ult_points": 8,
-    "windup": 2.0,
-    "duration": 3.0,
-    "demo": "path"
-  }
-]
+  "abilities": [
+    {
+      "type": "basic",
+      "name": "stim beacon",
+      "description": "МГНОВЕННО бросить маячок перед собой. При приземлении создаёт поле, дающее союзникам ускорение стрельбы и передвижения.",
+      "keybind": "C",
+      "uses": 1,
+      "cost": 200,
+      "duration": 12,
+      "demo": "path",
+      "mechanics": [
+        "speed_boost",
+        "combat_stim"
+      ]
+    },
+    {
+      "type": "basic",
+      "name": "incendiary",
+      "description": "Достать гранатомёт. ОГОНЬ — выпустить зажигательную гранату, которая взрывается при остановке и создаёт горящую область.",
+      "keybind": "Q",
+      "uses": 1,
+      "cost": 250,
+      "duration": 7,
+      "demo": "path",
+      "mechanics": [
+        "molly",
+        "damage"
+      ],
+      "damage_max": 420
+    },
+    {
+      "type": "signature",
+      "name": "sky smoke",
+      "description": "Достать тактическую карту. ОГОНЬ — указать места сброса дымовых завес, АЛЬТ. ОГОНЬ — подтвердить и выпустить длительные дымовые облака.",
+      "keybind": "E",
+      "uses": 3,
+      "cost": 100,
+      "duration": 19.25,
+      "demo": "path",
+      "mechanics": [
+        "smoke"
+      ]
+    },
+    {
+      "type": "ultimate",
+      "name": "orbital strike",
+      "description": "Достать тактическую карту. ОГОНЬ — вызвать орбитальный лазерный удар в выбранной точке, наносящий высокий периодический урон.",
+      "keybind": "X",
+      "ult_points": 8,
+      "windup": 2.0,
+      "duration": 3.0,
+      "demo": "path",
+      "mechanics": [
+        "damage",
+        "molly"
+      ],
+      "damage_max": 525
+    }
+  ]
+}

@@ -1,42 +1,72 @@
-[
-  {
-    "type": "basic",
-    "name": "fast lane",
-    "description": "ОГОНЬ — выпустить две параллельные линии электричества вперёд, поднимающие две стены, которые блокируют обзор.",
-    "keybind": "C",
-    "uses": 1,
-    "cost": 300,
-    "duration": 4.0,
-    "demo": "path"
+{
+  "agent": "neon",
+  "role": "Duelist",
+  "release_patch": "4.00",
+  "full_buy_cost": 500,
+  "ult_points": 8,
+  "radar": {
+    "mobility": 6,
+    "vision": 3,
+    "recon": 1,
+    "lockdown": 1,
+    "disrupt": 4
   },
-  {
-    "type": "basic",
-    "name": "relay bolt",
-    "description": "МГНОВЕННО бросить энергетический заряд, который один раз отскакивает от поверхности. При каждом касании электризует область, вызывая оглушающий взрыв.",
-    "keybind": "Q",
-    "uses": 1,
-    "cost": 200,
-    "windup": 0.8,
-    "debuff": 3.5,
-    "demo": "path"
-  },
-  {
-    "type": "signature",
-    "name": "high gear",
-    "description": "МГНОВЕННО направить энергию для ускоренного бега. Во время бега АЛЬТ. ОГОНЬ совершает электрический подкат (заряд подката восстанавливается каждые 2 убийства).",
-    "keybind": "E",
-    "uses": 1,
-    "cost": 0,
-    "recharge_kills": 2,
-    "demo": "path"
-  },
-  {
-    "type": "ultimate",
-    "name": "overdrive",
-    "description": "Высвободить полную мощь и скорость Neon. ОГОНЬ — выпустить точный молниевый луч. Длительность продлевается при каждом убийстве.",
-    "keybind": "X",
-    "ult_points": 8,
-    "windup": null,
-    "demo": "path"
-  }
-]
+  "abilities": [
+    {
+      "type": "basic",
+      "name": "fast lane",
+      "description": "ОГОНЬ — выпустить две параллельные линии электричества вперёд, поднимающие две стены, которые блокируют обзор.",
+      "keybind": "C",
+      "uses": 1,
+      "cost": 300,
+      "duration": 4.0,
+      "demo": "path",
+      "mechanics": [
+        "wall"
+      ]
+    },
+    {
+      "type": "basic",
+      "name": "relay bolt",
+      "description": "МГНОВЕННО бросить энергетический заряд, который один раз отскакивает от поверхности. При каждом касании электризует область, вызывая оглушающий взрыв.",
+      "keybind": "Q",
+      "uses": 1,
+      "cost": 200,
+      "windup": 0.8,
+      "debuff": 3.5,
+      "demo": "path",
+      "mechanics": [
+        "concuss"
+      ]
+    },
+    {
+      "type": "signature",
+      "name": "high gear",
+      "description": "МГНОВЕННО направить энергию для ускоренного бега. Во время бега АЛЬТ. ОГОНЬ совершает электрический подкат (заряд подката восстанавливается каждые 2 убийства).",
+      "keybind": "E",
+      "uses": 1,
+      "cost": 0,
+      "recharge_kills": 2,
+      "demo": "path",
+      "mechanics": [
+        "speed_boost",
+        "dash"
+      ]
+    },
+    {
+      "type": "ultimate",
+      "name": "overdrive",
+      "description": "Высвободить полную мощь и скорость Neon. ОГОНЬ — выпустить точный молниевый луч. Длительность продлевается при каждом убийстве.",
+      "keybind": "X",
+      "ult_points": 8,
+      "windup": null,
+      "demo": "path",
+      "mechanics": [
+        "damage",
+        "speed_boost",
+        "weapon"
+      ],
+      "damage_max": 150
+    }
+  ]
+}

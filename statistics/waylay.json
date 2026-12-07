@@ -1,42 +1,73 @@
-[
-  {
-    "type": "basic",
-    "name": "saturate",
-    "description": "МГНОВЕННО бросить сгусток света, взрывающийся при касании земли и накладывающий замедление (Hindering) на скорость передвижения и стрельбы всех врагов в области.",
-    "keybind": "C",
-    "uses": 1,
-    "cost": 300,
-    "debuff": 4.0,
-    "demo": "path"
+{
+  "agent": "waylay",
+  "role": "Duelist",
+  "release_patch": "10.04",
+  "full_buy_cost": 600,
+  "ult_points": 8,
+  "radar": {
+    "mobility": 6,
+    "vision": 1,
+    "recon": 1,
+    "lockdown": 3,
+    "disrupt": 4
   },
-  {
-    "type": "basic",
-    "name": "lightspeed",
-    "description": "Подготовиться к рывку. ОГОНЬ — совершить двойной рывок вперёд, АЛЬТ. ОГОНЬ — одиночный рывок. Только первый рывок может направлять вверх.",
-    "keybind": "Q",
-    "uses": 1,
-    "cost": 300,
-    "demo": "path"
-  },
-  {
-    "type": "signature",
-    "name": "refract",
-    "description": "МГНОВЕННО создать маяк света на земле. Повторное нажатие быстро возвращает Waylay обратно к маяку в виде неуязвимой световой частицы.",
-    "keybind": "E",
-    "uses": 1,
-    "cost": 0,
-    "recharge_kills": 2,
-    "duration": 8.0,
-    "demo": "path"
-  },
-  {
-    "type": "ultimate",
-    "name": "convergent paths",
-    "description": "Достать призматическую силу. ОГОНЬ — создать световой образ, выпускающий широкий луч вперёд. После короткой задержки Waylay получает ускорение, а враги в зоне получают сильное замедление (Hindering).",
-    "keybind": "X",
-    "ult_points": 8,
-    "debuff": 6.0,
-    "windup": null,
-    "demo": "path"
-  }
-]
+  "abilities": [
+    {
+      "type": "basic",
+      "name": "saturate",
+      "description": "МГНОВЕННО бросить сгусток света, взрывающийся при касании земли и накладывающий замедление (Hindering) на скорость передвижения и стрельбы всех врагов в области.",
+      "keybind": "C",
+      "uses": 1,
+      "cost": 300,
+      "debuff": 4.0,
+      "demo": "path",
+      "mechanics": [
+        "slow",
+        "hinder"
+      ]
+    },
+    {
+      "type": "basic",
+      "name": "lightspeed",
+      "description": "Подготовиться к рывку. ОГОНЬ — совершить двойной рывок вперёд, АЛЬТ. ОГОНЬ — одиночный рывок. Только первый рывок может направлять вверх.",
+      "keybind": "Q",
+      "uses": 1,
+      "cost": 300,
+      "demo": "path",
+      "mechanics": [
+        "dash",
+        "leap"
+      ]
+    },
+    {
+      "type": "signature",
+      "name": "refract",
+      "description": "МГНОВЕННО создать маяк света на земле. Повторное нажатие быстро возвращает Waylay обратно к маяку в виде неуязвимой световой частицы.",
+      "keybind": "E",
+      "uses": 1,
+      "cost": 0,
+      "recharge_kills": 2,
+      "duration": 8.0,
+      "demo": "path",
+      "mechanics": [
+        "recall",
+        "invulnerable_reposition"
+      ]
+    },
+    {
+      "type": "ultimate",
+      "name": "convergent paths",
+      "description": "Достать призматическую силу. ОГОНЬ — создать световой образ, выпускающий широкий луч вперёд. После короткой задержки Waylay получает ускорение, а враги в зоне получают сильное замедление (Hindering).",
+      "keybind": "X",
+      "ult_points": 8,
+      "debuff": 6.0,
+      "windup": null,
+      "demo": "path",
+      "mechanics": [
+        "speed_boost",
+        "slow",
+        "hinder"
+      ]
+    }
+  ]
+}
