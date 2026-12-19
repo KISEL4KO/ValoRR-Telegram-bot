@@ -2,6 +2,7 @@ import asyncio
 import html
 import logging
 from pathlib import Path
+from typing import Any
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
@@ -18,7 +19,6 @@ from aiogram.types import (
 
 from app.adapters.telegram.callbacks import AbilityCb, AgentCb, MenuCb, RoleCb
 from app.adapters.telegram.keyboards import (
-    abilities_kb,
     ability_kb,
     agent_kb,
     agents_kb,
@@ -26,7 +26,6 @@ from app.adapters.telegram.keyboards import (
     roles_kb,
 )
 from app.adapters.telegram.presenters import (
-    present_abilities,
     present_ability_detail,
     present_card,
     present_lore_html,
@@ -34,6 +33,17 @@ from app.adapters.telegram.presenters import (
 )
 from app.domain.models import Agent
 from app.use_cases.agent_queries import AgentUseCases
+
+
+def _is_active_ability_button(call: CallbackQuery) -> bool:
+    markup = call.message.reply_markup if call.message else None
+    if not markup or not call.data:
+        return False
+    for row in markup.inline_keyboard:
+        for btn in row:
+            if btn.callback_data == call.data:
+                return btn.text.startswith("•") and btn.text.endswith("•")
+    return False
 
 
 def create_router(use_cases: AgentUseCases) -> Router:
@@ -90,10 +100,26 @@ def create_router(use_cases: AgentUseCases) -> Router:
                 if "message is not modified" not in str(e):
                     raise
 
-    async def show_card(call: CallbackQuery, agent: Agent) -> None:
+    async def show_card(
+        call: CallbackQuery,
+        agent: Agent,
+        stat_abilities: list[dict[str, Any]] | None = None,
+    ) -> None:
         await clear_lore_anim(call.bot, call.message.chat.id)
-        kb = agent_kb(agent, "card")
+        kb = agent_kb(agent, "card", stat_abilities=stat_abilities)
         caption = present_card(agent)[:1024]
+
+        if agent.portrait_url and call.message.photo:
+            try:
+                await call.message.edit_media(
+                    InputMediaPhoto(media=agent.portrait_url, caption=caption),
+                    reply_markup=kb,
+                )
+                return
+            except TelegramBadRequest as e:
+                if "message is not modified" in str(e):
+                    return
+
         await safe_delete(call.bot, call.message.chat.id, call.message.message_id)
         if agent.portrait_url:
             await call.message.answer_photo(agent.portrait_url, caption=caption, reply_markup=kb)
@@ -161,23 +187,12 @@ def create_router(use_cases: AgentUseCases) -> Router:
         view = callback_data.view
 
         if view == "card":
-            agent = use_cases.get_agent(callback_data.uuid)
-            if agent is None:
-                await call.answer("Агент не найден", show_alert=True)
-                return
-            await show_card(call, agent)
-
-        elif view == "abilities":
             res = use_cases.get_abilities_view(callback_data.uuid)
             if res is None:
                 await call.answer("Агент не найден", show_alert=True)
                 return
-            agent, abilities, stat_abilities = res
-            await show_text(
-                call,
-                present_abilities(agent, abilities),
-                abilities_kb(agent, stat_abilities),
-            )
+            agent, _, stat_abilities = res
+            await show_card(call, agent, stat_abilities)
 
         elif view == "stats":
             res = await asyncio.to_thread(use_cases.build_agent_radar, callback_data.uuid)
@@ -201,10 +216,18 @@ def create_router(use_cases: AgentUseCases) -> Router:
             agent, raw_md, video = res
             await show_lore(call, agent, raw_md, video)
 
+        else:
+            await call.answer("Раздел обновлён — открой карточку агента", show_alert=True)
+            return
+
         await call.answer()
 
     @router.callback_query(AbilityCb.filter())
     async def on_ability(call: CallbackQuery, callback_data: AbilityCb) -> None:
+        if _is_active_ability_button(call):
+            await call.answer()
+            return
+
         res = await asyncio.to_thread(
             use_cases.get_ability_detail,
             callback_data.uuid,
@@ -216,11 +239,10 @@ def create_router(use_cases: AgentUseCases) -> Router:
 
         agent, ability, all_abilities, png = res
         kb = ability_kb(agent, all_abilities, callback_data.idx)
-        text = present_ability_detail(ability)
         if png:
-            await show_photo(call, png, f"{agent.uuid}_{callback_data.idx}.png", text, kb)
+            await show_photo(call, png, f"{agent.uuid}_{callback_data.idx}.png", "", kb)
         else:
-            await show_text(call, text, kb)
+            await show_text(call, present_ability_detail(ability), kb)
         await call.answer()
 
     @router.message()

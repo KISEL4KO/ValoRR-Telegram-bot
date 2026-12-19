@@ -11,7 +11,7 @@ class RoleCb(CallbackData, prefix="role"):
 
 class AgentCb(CallbackData, prefix="agent"):
     uuid: str
-    view: str    # card / abilities / lore / stats
+    view: str    # card / lore / stats
 
 
 class AbilityCb(CallbackData, prefix="ab"):

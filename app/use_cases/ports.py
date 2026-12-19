@@ -38,10 +38,14 @@ class ChartRendererPort(Protocol):
         doc: AgentStatsDoc,
         buy_cost: int,
         avg_buy_cost: float | None,
+        game_version: str | None = None,
     ) -> bytes: ...
 
-    def render_ability_timings(
+    def render_ability_detail_card(
         self,
         agent_name: str,
+        agent_role: str,
+        game_version: str,
         ability: dict[str, Any],
-    ) -> bytes | None: ...
+        slot_keys: list[str],
+    ) -> bytes: ...

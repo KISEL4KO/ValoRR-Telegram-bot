@@ -34,44 +34,73 @@ def agents_kb(agents: list[Agent]) -> InlineKeyboardMarkup:
     return kb.as_markup()
 
 
-def agent_kb(agent: Agent, current: str) -> InlineKeyboardMarkup:
+def ability_short_label(ab: dict[str, Any]) -> str:
+    raw_key = ab.get("keybind")
+    if raw_key:
+        key = str(raw_key).strip()
+        if key.lower() == "passive":
+            return "P"
+        return key
+    if str(ab.get("type") or "").lower() == "passive":
+        return "P"
+    return "★"
+
+
+def _add_ability_row(
+    kb: InlineKeyboardBuilder,
+    agent: Agent,
+    stats: list[dict[str, Any]],
+    current: int | None = None,
+) -> int:
+    ordered = list(ordered_stat_abilities(stats))
+    for i, ab in ordered:
+        label = ability_short_label(ab)
+        text = f"• {label} •" if i == current else label
+        kb.button(text=text, callback_data=AbilityCb(uuid=agent.uuid, idx=i))
+    return len(ordered)
+
+
+def agent_kb(
+    agent: Agent,
+    current: str,
+    stat_abilities: list[dict[str, Any]] | None = None,
+) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
-    if current != "card":
-        kb.button(text="👤 Карточка", callback_data=AgentCb(uuid=agent.uuid, view="card"))
-    if current != "abilities":
-        kb.button(text="⚡ Способности", callback_data=AgentCb(uuid=agent.uuid, view="abilities"))
+    if current == "card":
+        row_sizes: list[int] = []
+        if stat_abilities:
+            count = _add_ability_row(kb, agent, stat_abilities)
+            if count:
+                row_sizes.append(count)
+        bottom = 0
+        kb.button(text="📜 Лор", callback_data=AgentCb(uuid=agent.uuid, view="lore"))
+        bottom += 1
+        kb.button(text="📊 Статистика", callback_data=AgentCb(uuid=agent.uuid, view="stats"))
+        bottom += 1
+        if agent.role:
+            kb.button(text="◀", callback_data=RoleCb(role=agent.role))
+            bottom += 1
+        row_sizes.append(bottom)
+        kb.adjust(*row_sizes)
+        return kb.as_markup()
+
+    kb.button(text="👤 Карточка", callback_data=AgentCb(uuid=agent.uuid, view="card"))
     if current != "lore":
         kb.button(text="📜 Лор", callback_data=AgentCb(uuid=agent.uuid, view="lore"))
-    if agent.role:
-        kb.button(text="◀ К агентам", callback_data=RoleCb(role=agent.role))
     if current != "stats":
         kb.button(text="📊 Статистика", callback_data=AgentCb(uuid=agent.uuid, view="stats"))
+    if agent.role:
+        kb.button(text="◀ К агентам", callback_data=RoleCb(role=agent.role))
     kb.adjust(2)
     return kb.as_markup()
 
 
-def ability_label(ab: dict[str, Any]) -> str:
-    key = ab.get("keybind") or "★"
-    return f"{key} · {str(ab.get('name', '?')).title()}"
-
-
-def abilities_kb(agent: Agent, stats: list[dict[str, Any]]) -> InlineKeyboardMarkup:
-    base = agent_kb(agent, "abilities")
-    if not stats:
-        return base
-    kb = InlineKeyboardBuilder()
-    for i, ab in ordered_stat_abilities(stats):
-        kb.button(text=ability_label(ab), callback_data=AbilityCb(uuid=agent.uuid, idx=i))
-    kb.adjust(3)
-    return InlineKeyboardMarkup(inline_keyboard=kb.as_markup().inline_keyboard + base.inline_keyboard)
-
-
 def ability_kb(agent: Agent, stats: list[dict[str, Any]], current: int) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
-    for i, ab in ordered_stat_abilities(stats):
-        if i != current:
-            kb.button(text=ability_label(ab), callback_data=AbilityCb(uuid=agent.uuid, idx=i))
-    kb.adjust(3)
-    back = InlineKeyboardBuilder()
-    back.button(text="◀ К способностям", callback_data=AgentCb(uuid=agent.uuid, view="abilities"))
-    return InlineKeyboardMarkup(inline_keyboard=kb.as_markup().inline_keyboard + back.as_markup().inline_keyboard)
+    count = _add_ability_row(kb, agent, stats, current=current)
+    kb.button(text="◀ К агенту", callback_data=AgentCb(uuid=agent.uuid, view="card"))
+    if count:
+        kb.adjust(count, 1)
+    else:
+        kb.adjust(1)
+    return kb.as_markup()

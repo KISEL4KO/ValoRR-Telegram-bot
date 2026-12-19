@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from typing import Any
 
@@ -7,6 +8,7 @@ from app.domain.rules import (
     calculate_average_buy_cost,
     calculate_buy_cost,
     format_patch_short,
+    ordered_stat_abilities,
     sort_abilities,
 )
 from app.use_cases.ports import (
@@ -15,6 +17,18 @@ from app.use_cases.ports import (
     LoreRepositoryPort,
     StatsRepositoryPort,
 )
+
+
+def _slot_key(ab: dict[str, Any]) -> str:
+    raw_key = ab.get("keybind")
+    if raw_key:
+        key = str(raw_key).strip()
+        if key.lower() == "passive":
+            return "P"
+        return key
+    if str(ab.get("type") or "").lower() == "passive":
+        return "P"
+    return "★"
 
 
 class AgentUseCases:
@@ -26,11 +40,20 @@ class AgentUseCases:
         stats: StatsRepositoryPort,
         lore: LoreRepositoryPort,
         charts: ChartRendererPort,
+        config_path: Path | None = None,
     ) -> None:
         self._agents = agents
         self._stats = stats
         self._lore = lore
         self._charts = charts
+        self._config_path = config_path or Path("config.json")
+
+    def get_service_version(self) -> str:
+        try:
+            data = json.loads(self._config_path.read_text(encoding="utf-8"))
+            return str(data.get("service_version") or "").strip()
+        except (OSError, ValueError):
+            return ""
 
     def get_patch_label(self) -> str:
         return format_patch_short(self._agents.get_version())
@@ -63,7 +86,13 @@ class AgentUseCases:
 
         buy_cost = calculate_buy_cost(doc)
         avg_cost = calculate_average_buy_cost(self._stats.get_all().values())
-        png = self._charts.render_agent_radar(agent.name, doc, buy_cost, avg_cost)
+        png = self._charts.render_agent_radar(
+            agent.name,
+            doc,
+            buy_cost,
+            avg_cost,
+            game_version=self.get_service_version() or None,
+        )
         return agent, png
 
     def get_ability_detail(
@@ -80,7 +109,15 @@ class AgentUseCases:
             return None
 
         ability = abilities[idx]
-        png = self._charts.render_ability_timings(agent.name, ability)
+        game_version = self.get_service_version()
+        slot_keys = [_slot_key(ab) for _, ab in ordered_stat_abilities(abilities)]
+        png = self._charts.render_ability_detail_card(
+            agent_name=agent.name,
+            agent_role=agent.role or "",
+            game_version=game_version,
+            ability=ability,
+            slot_keys=slot_keys,
+        )
         return agent, ability, abilities, png
 
     def get_lore_view(self, uuid: str) -> tuple[Agent, str | None, Path | None] | None:

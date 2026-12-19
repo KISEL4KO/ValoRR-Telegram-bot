@@ -2,17 +2,9 @@ import html
 import re
 from typing import Any
 
-from app.domain.models import Ability, Agent
+from app.domain.models import Agent
 
 MAX_MSG = 4000
-
-SLOT_NAMES = {
-    "Ability1": "Q",
-    "Ability2": "E",
-    "Grenade": "C",
-    "Ultimate": "X (ульта)",
-    "Passive": "Пассивка",
-}
 
 TYPE_NAMES = {
     "passive": "пассивка",
@@ -55,16 +47,6 @@ def present_card(agent: Agent) -> str:
     role = html.escape(agent.role) if agent.role else "без роли"
     desc = _render_inline_html(agent.description)
     return f"<b>{name}</b> — {role}\n\n{desc}"
-
-
-def present_abilities(agent: Agent, abilities: list[Ability]) -> str:
-    parts = [f"<b>Способности {html.escape(agent.name)}</b>"]
-    for ab in abilities:
-        key = html.escape(SLOT_NAMES.get(ab.slot, ab.slot or "?"))
-        ab_name = html.escape(ab.name)
-        desc = _render_inline_html(ab.description)
-        parts.append(f"<b>[{key}] {ab_name}</b>\n{desc}")
-    return "\n\n".join(parts)
 
 
 def present_ability_detail(ab: dict[str, Any]) -> str:
