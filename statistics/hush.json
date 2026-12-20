@@ -1,7 +1,7 @@
 {
   "agent": "hush",
   "role": "Duelist",
-  "release_patch": null,
+  "release_patch": "13.09",
   "full_buy_cost": 450,
   "ult_points": 8,
   "radar": {
@@ -15,7 +15,7 @@
     {
       "type": "passive",
       "name": "telekinesis",
-      "description": "Hush подбирает оружие, Спайк и взаимодействует с переключателями с увеличенного расстояния.",
+      "description": "Hush подбирает оружие, Спайк (на стороне атаки) и взаимодействует с переключателями с увеличенного расстояния.",
       "keybind": "F",
       "cooldown": 30,
       "demo": "path",
@@ -62,7 +62,6 @@
       "cost": 0,
       "recharge_kills": 2,
       "max_cast_duration": 2.5,
-      "windup": null,
       "demo": "path",
       "mechanics": [
         "gravity_pull",
@@ -77,7 +76,6 @@
       "ult_points": 8,
       "duration": 6,
       "debuff": 4,
-      "windup": null,
       "demo": "path",
       "mechanics": [
         "detain",

@@ -47,7 +47,7 @@
       "keybind": "E",
       "uses": 1,
       "cost": 0,
-      "cooldown": 40,
+      "cooldown": 60,
       "demo": "path",
       "mechanics": [
         "reveal"
@@ -61,7 +61,6 @@
       "keybind": "X",
       "ult_points": 8,
       "duration": 6.0,
-      "windup": null,
       "demo": "path",
       "mechanics": [
         "damage",

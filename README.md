@@ -134,6 +134,45 @@ ffmpeg -i jett_raw.mp4 -c copy -an jett_present_video.mp4
 
 ## Обновления
 
+### v2.1.2 — 20 декабрь 2026 Обновление данных агентов
+
+* **Добавлен miks.json с нужной статистикой** .
+* **Harbor (`harbor.json`) — полный реворк:**
+  * `Storm Surge` перенесена на `C` (`200` кр., 1 заряд, `windup: 0.6`, `debuff: 2.0`).
+  * `High Tide` перенесена на `Q` как обычная способность (`300` кр., 1 заряд, без перезарядки).
+  * `Cove` перенесена на `E` как сигнатурка (`cooldown: 30`, `duration: 19.25`, `health: 680`).
+  * `Reckoning` обновлена (`debuff: 2.0`, волна с Nearsight/Slow, остановка повторным нажатием).
+  * `full_buy_cost`: `650` → `500`.
+* **Tejo (`tejo.json`):**
+  * `Guided Salvo`: убран `cooldown`, 1 бесплатный + 1 платный заряд (`cost: 150`, `full_buy_cost`: `600` → `750`).
+  * `Special Delivery`: `debuff: 4.0` → `2.5`, добавлен урон (`damage_max: 35`).
+  * `Stealth Drone`: радиус импульса `30 м` → `16 м`, полное раскрытие.
+* **Балансные правки остальных агентов:**
+  * **Breach:** `Fault Line` (`cooldown: 60`, `windup: 1.1`, `debuff: 2.5`), `Flashpoint` (`debuff: 2.25`), `Rolling Thunder` (`ult_points: 8`, `debuff: 4.0`).
+  * **Brimstone:** описание `Stim Beacon` стандартизировано (`+10%` к скорострельности и скорости).
+  * **Chamber:** обновлено описание `Trademark` (без ограничения по дальности).
+  * **Clove:** `Pick-me-up` (`duration: 10.0`, оверхил `50 HP`, Haste `+10%` на `3 с`), `Meddle` (радиус `4 м`), `Ruse` (макс. 1 заряд и дым `6 с` после смерти), обновлено описание `Not Dead Yet`.
+  * **Cypher:** `Trapwire` (`windup: 0.7`, `debuff: 1.0`, замедление + раскрытие вместо оглушения), `Spycam` (`cooldown: 45` при уничтожении, `20 с` при подборе).
+  * **Deadlock:** `Barrier Mesh` (`cost: 300`, `full_buy_cost`: `800` → `700`), `Sonic Sensor` (`debuff: 2.5`), `GravNet` (`cooldown: 50`).
+  * **Fade:** `Haunt` (`cooldown: 60`, `duration: 1.5`), `Nightfall` (`debuff: 8.0`, стабильные `75 Decay`).
+  * **Gekko:** `Mosh Pit` теперь подбирается (`cooldown: 20`), `Wingman` (`cooldown: 20`, `health: 60`), `Dizzy` (`cooldown: 20`), `Thrash` (`health: 180`).
+  * **Iso:** `Undercut` (`uses: 1`, `cost: 300`, добавлен `suppress`, `full_buy_cost`: `600` → `500`), обновлены описания `Contingency`, `Double Tap`, `Kill Contract` (`36 м`).
+  * **KAY/O:** `ZERO/point` (`cooldown: 60`), обновлены описания `FLASH/drive` и `NULL/cmd` (воскрешение `1.5 с`, стимулятор `+10%`).
+  * **Killjoy:** `Nanoswarm` (`duration: 5.0`), `Alarmbot` (`health: 20`), `Turret` (`cooldown: 45` при уничтожении, реактивация `2 с`).
+  * **Neon:** `Relay Bolt` (`windup: 1.0`, `debuff: 2.5`), `High Gear` (`cooldown: 60`, убран `recharge_kills`, топливо за убийство только в `Overdrive`).
+  * **Omen:** `Dark Cover` (`cooldown: 40`), обновлено описание `Paranoia` (`25 м`, `20 м/с`).
+  * **Phoenix:** `Curveball` (`windup: 0.6`), `Run it Back` (`ult_points`: `6` → `7`).
+  * **Reyna:** `Leer` (`health: 60`), `Empress` (`ult_points`: `6` → `7`, стимулятор `+10%`), обновлено описание `Devour`.
+  * **Sage:** `Barrier Orb` (`cost: 300`, `health: 600`, `full_buy_cost`: `800` → `700`), обновлены описания `Healing Orb` (`100 HP` самолечение) и `Resurrection` (`12 м`).
+  * **Skye:** `Guiding Light` (добавлен `cooldown: 60`).
+  * **Sova:** `Recon Bolt` (`cooldown: 60`).
+  * **Veto:** `Crosscut` (`uses: 2`, `windup: 0.75`, `health: 20`, `full_buy_cost`: `400` → `600`), `Chokehold` (`health: 20`), `Interceptor` (`health: 20`, `duration: 10.0`), обновлено описание `Evolution`.
+  * **Viper:** обновлены описания `Poison Cloud` и `Toxic Screen` (начальный `Decay: 10 HP`).
+  * **Vyse:** `Shear` (`duration: 6.0`), `Razorvine` (`duration: 6.0`, `health: 20`), `Arc Rose` (`debuff: 2.0`, `cooldown: 45`), `Steel Garden` (`windup: 4.4`, радиус `28 м`).
+  * **Waylay:** `Saturate` (`windup: 0.6`, `debuff: 3.0`), `Convergent Paths` (`windup: 1.0`, `Haste +10%`).
+  * **Yoru:** `Fakeout` (`cost: 200`, `debuff: 2.0`), `Blindside` (`uses: 1`, `debuff: 1.5`), `Gatecrash` (`duration: 20.0`, `health: 20`), `full_buy_cost`: `750` → `600`.
+* **Без изменений (уже актуально):** `astra.json`, `hush.json`, `jett.json`, `raze.json`.
+
 ### v2.1 — 20 декабрь 2026 (ВЫХОД ИЗ БЕТЫ ИНФОГРАФИКИ)
 
 **Графика, локализация и версионирование**

@@ -52,8 +52,8 @@
       "keybind": "E",
       "uses": 1,
       "cost": 0,
-      "cooldown": 40,
-      "duration": 2.0,
+      "cooldown": 60,
+      "duration": 1.5,
       "debuff": 12.0,
       "demo": "path",
       "mechanics": [
@@ -65,11 +65,10 @@
     {
       "type": "ultimate",
       "name": "nightfall",
-      "description": "Достать силу кошмара. ОГОНЬ — послать волну сквозь стены. Задетые враги оставляют следы, оглушаются по слуху и получают ослабление (Decay).",
+      "description": "Достать энергию кошмара. ОГОНЬ — отправить волну шириной 20 м сквозь стены, накладывающую оглушение слуха, метку (8 с) и стабильное ослабление (75 Decay).",
       "keybind": "X",
       "ult_points": 8,
-      "debuff": 12.0,
-      "windup": null,
+      "debuff": 8.0,
       "demo": "path",
       "mechanics": [
         "trail",

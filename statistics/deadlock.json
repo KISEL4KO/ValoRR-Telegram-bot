@@ -2,7 +2,7 @@
   "agent": "deadlock",
   "role": "Sentinel",
   "release_patch": "7.00",
-  "full_buy_cost": 800,
+  "full_buy_cost": 700,
   "ult_points": 7,
   "radar": {
     "mobility": 1,
@@ -15,10 +15,10 @@
     {
       "type": "basic",
       "name": "barrier mesh",
-      "description": "Достать диск Barrier Mesh. ОГОНЬ — бросить вперёд. При приземлении создаёт крестообразные барьеры, блокирующие передвижение игроков.",
+      "description": "Достать диск Barrier Mesh. ОГОНЬ — бросить вперёд. Создаёт крестообразные барьеры, блокирующие передвижение (прочность малых узлов — 480 HP).",
       "keybind": "C",
       "uses": 1,
-      "cost": 400,
+      "cost": 300,
       "duration": 30,
       "demo": "path",
       "mechanics": [
@@ -34,7 +34,7 @@
       "uses": 2,
       "cost": 200,
       "windup": 0.65,
-      "debuff": 3.5,
+      "debuff": 2.5,
       "demo": "path",
       "mechanics": [
         "trap",
@@ -50,7 +50,7 @@
       "keybind": "E",
       "uses": 1,
       "cost": 0,
-      "cooldown": 40,
+      "cooldown": 50,
       "demo": "path",
       "mechanics": [
         "slow",
@@ -63,7 +63,6 @@
       "description": "Достать ускоритель нанонитей. ОГОНЬ — выпустить импульс, захватывающий первого врага в кокон и притягивающий его вдоль траектории. Достигнув конца, враг погибает, если кокон не уничтожить.",
       "keybind": "X",
       "ult_points": 7,
-      "windup": null,
       "demo": "path",
       "mechanics": [
         "detain",

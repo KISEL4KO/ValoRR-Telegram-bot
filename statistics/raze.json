@@ -68,7 +68,6 @@
       "keybind": "X",
       "ult_points": 8,
       "duration": 10.0,
-      "windup": null,
       "demo": "path",
       "mechanics": [
         "damage"

@@ -1,0 +1,76 @@
+{
+  "agent": "miks",
+  "role": "Controller",
+  "release_patch": "12.05",
+  "full_buy_cost": 800,
+  "ult_points": 8,
+  "radar": {
+    "mobility": 2,
+    "vision": 5,
+    "recon": 1,
+    "lockdown": 3,
+    "disrupt": 5
+  },
+  "abilities": [
+    {
+      "type": "basic",
+      "name": "m-pulse",
+      "description": "Достать разрушаемое устройство M-pulse (50 HP). АЛЬТ. ОГОНЬ — переключить режим (Оглушение или Лечение). ОГОНЬ — бросить; после приземления и задержки 1 с выпускает звуковые импульсы каждые 2 с.",
+      "keybind": "C",
+      "uses": 2,
+      "cost": 250,
+      "windup": 1.0,
+      "debuff": 2.0,
+      "health": 50,
+      "demo": "path",
+      "mechanics": [
+        "concuss",
+        "heal",
+        "trap"
+      ]
+    },
+    {
+      "type": "basic",
+      "name": "harmonize",
+      "description": "Достать Harmonize. ОГОНЬ по союзнику — дать Combat Stim (+10% к скорости стрельбы, перезарядки, доставания и возврата оружия) и Haste себе и ему (обновляется при убийстве). АЛЬТ. ОГОНЬ — применить только на себя без обновления.",
+      "keybind": "Q",
+      "uses": 1,
+      "cost": 200,
+      "demo": "path",
+      "mechanics": [
+        "combat_stim",
+        "speed_boost"
+      ]
+    },
+    {
+      "type": "signature",
+      "name": "waveform",
+      "description": "Достать тактическую карту. ОГОНЬ — выбрать точки для дымов, АЛЬТ. ОГОНЬ — создать дымы в выбранных точках (1-й заряд бесплатный, 2-й — 100 кр.).",
+      "keybind": "E",
+      "uses": 2,
+      "cost": 100,
+      "cooldown": 40,
+      "windup": 1.0,
+      "duration": 16.75,
+      "demo": "path",
+      "mechanics": [
+        "smoke"
+      ]
+    },
+    {
+      "type": "ultimate",
+      "name": "bassquake",
+      "description": "Достать Bassquake. ОГОНЬ — после задержки 1.6 с выпустить вперёд звуковую волну, отбрасывающую, оглушающую по слуху (Deafen) и замедляющую (Slow) врагов на 8 с.",
+      "keybind": "X",
+      "ult_points": 8,
+      "windup": 1.6,
+      "debuff": 8.0,
+      "demo": "path",
+      "mechanics": [
+        "deafen",
+        "slow",
+        "knockback"
+      ]
+    }
+  ]
+}

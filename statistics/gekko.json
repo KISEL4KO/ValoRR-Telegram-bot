@@ -15,7 +15,7 @@
     {
       "type": "basic",
       "name": "mosh pit",
-      "description": "Достать Моша. ОГОНЬ — бросить как гранату, АЛЬТ. ОГОНЬ — бросить снизу. При падении расширяется в большую область и взрывается после короткой задержки.",
+      "description": "Достать Моша. ОГОНЬ — бросить как гранату, АЛЬТ. ОГОНЬ — снизу. Расширяется в большую область и взрывается через задержку. После использования сферу можно подобрать (20 с).",
       "keybind": "C",
       "uses": 1,
       "cost": 250,
@@ -25,7 +25,8 @@
         "molly",
         "damage"
       ],
-      "damage_max": 150
+      "damage_max": 150,
+      "cooldown": 20
     },
     {
       "type": "basic",
@@ -34,7 +35,7 @@
       "keybind": "Q",
       "uses": 1,
       "cost": 300,
-      "cooldown": 10,
+      "cooldown": 20,
       "duration": 5.0,
       "debuff": 2.5,
       "demo": "path",
@@ -43,7 +44,7 @@
         "concuss",
         "info_trigger"
       ],
-      "health": 80
+      "health": 60
     },
     {
       "type": "signature",
@@ -52,7 +53,7 @@
       "keybind": "E",
       "uses": 1,
       "cost": 0,
-      "cooldown": 10,
+      "cooldown": 20,
       "debuff": 1.0,
       "demo": "path",
       "mechanics": [
@@ -69,13 +70,12 @@
       "ult_points": 8,
       "duration": 6.0,
       "debuff": 6.0,
-      "windup": null,
       "demo": "path",
       "mechanics": [
         "drone",
         "detain"
       ],
-      "health": 200
+      "health": 180
     }
   ]
 }

@@ -54,7 +54,8 @@
       "mechanics": [
         "flash",
         "info_trigger"
-      ]
+      ],
+      "cooldown": 60
     },
     {
       "type": "ultimate",
@@ -63,7 +64,6 @@
       "keybind": "X",
       "ult_points": 8,
       "debuff": 3.0,
-      "windup": null,
       "demo": "path",
       "mechanics": [
         "drone",
